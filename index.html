@@ -252,6 +252,7 @@ footer{text-align:center;padding:25px;color:#64748b}
 </footer>
 
 <script src="cloud-config.js"></script>
+<script src="fa-translations.js"></script>
 <script>
 
 const units = [
@@ -1140,10 +1141,12 @@ function speakWord(word){
 }
 
 function wordObject(w){
+  const translation=window.PTE_FA_TRANSLATIONS?.[`${w[0]}|${w[4]}`] || [];
   return {
     word:w[0],pos:w[1],pron:w[2],meaning:w[3],
     collocation:w[4],example:w[5],
-    collocationMeaning:w[6] || "",exampleMeaning:w[7] || ""
+    collocationMeaning:w[6] || translation[0] || "",
+    exampleMeaning:w[7] || translation[1] || ""
   };
 }
 
@@ -1227,9 +1230,9 @@ function renderWords(){
       <p class="meaning">${w.meaning}</p>
       <p><span class="label">Collocation:</span>
       <span dir="ltr">${w.collocation}</span></p>
-      ${w.collocationMeaning ? `<p class="translation">${w.collocationMeaning}</p>` : ""}
+      ${w.collocationMeaning ? `<p class="translation"><span class="label">معنی:</span> ${w.collocationMeaning}</p>` : ""}
       <div class="example">${w.example}</div>
-      ${w.exampleMeaning ? `<p class="translation">${w.exampleMeaning}</p>` : ""}
+      ${w.exampleMeaning ? `<p class="translation"><span class="label">ترجمه:</span> ${w.exampleMeaning}</p>` : ""}
       <div class="word-status">
         <button class="status-learned ${status==="learned"?"active":""}"
           onclick="setWordStatus('${w.word.replace(/'/g,"\\'")}','learned')">یاد گرفتم</button>
@@ -1280,9 +1283,9 @@ function renderPracticeList(){
         <p><span class="label">نقش دستوری:</span> ${w.pos}</p>
         <p class="meaning">${w.meaning}</p>
         <p><span class="label">Collocation:</span> <span dir="ltr">${w.collocation}</span></p>
-        ${w.collocationMeaning ? `<p class="translation">${w.collocationMeaning}</p>` : ""}
+        ${w.collocationMeaning ? `<p class="translation"><span class="label">معنی:</span> ${w.collocationMeaning}</p>` : ""}
         <div class="example">${w.example}</div>
-        ${w.exampleMeaning ? `<p class="translation">${w.exampleMeaning}</p>` : ""}
+        ${w.exampleMeaning ? `<p class="translation"><span class="label">ترجمه:</span> ${w.exampleMeaning}</p>` : ""}
         <div class="word-status">
           <button class="status-learned" onclick="setWordStatus('${w.word.replace(/'/g,"\\'")}','learned')">یاد گرفتم</button>
           <button class="status-practice active" onclick="setWordStatus('${w.word.replace(/'/g,"\\'")}','')">حذف از فهرست تمرین</button>

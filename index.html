@@ -101,6 +101,16 @@ button.orange{background:#c2410c}
   font-weight:bold;
   color:#1d4ed8
 }
+.spelling-input{
+  display:block;
+  max-width:420px;
+  direction:ltr;
+  text-align:left;
+  margin:10px 0 12px
+}
+.spelling-input.correct{background:#dcfce7;border:2px solid #16a34a}
+.spelling-input.incorrect{background:#fee2e2;border:2px solid #dc2626}
+.spelling-input:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
 .pron{
   direction:ltr;
   text-align:left;
@@ -1150,6 +1160,19 @@ function wordObject(w){
   };
 }
 
+document.addEventListener("input", event=>{
+  const input=event.target.closest(".spelling-input");
+  if(!input) return;
+
+  const answer=input.closest(".word-card").querySelector(".word-title").textContent
+    .trim().replace(/\s+/g," ").toLocaleLowerCase();
+  const typed=input.value.trim().replace(/\s+/g," ").toLocaleLowerCase();
+  input.classList.toggle("correct", typed !== "" && typed === answer);
+  input.classList.toggle("incorrect", typed !== "" && typed !== answer);
+  if(typed) input.setAttribute("aria-invalid", typed === answer ? "false" : "true");
+  else input.removeAttribute("aria-invalid");
+});
+
 function updateProgress(){
   const total=allWords().length;
   const count=Object.values(wordStatus).filter(status => status === "learned").length;
@@ -1225,6 +1248,9 @@ function renderWords(){
           title="Play American pronunciation"
           onclick="speakWord(this.dataset.word)">🔊</button>
       </div>
+      <input class="spelling-input" type="text" autocomplete="off" autocapitalize="off"
+        spellcheck="false" aria-label="Type the English word ${w.word}"
+        placeholder="کلمهٔ انگلیسی را اینجا تایپ کنید">
       <div class="pron">${w.pron}</div>
       <p><span class="label">نقش دستوری:</span> ${w.pos}</p>
       <p class="meaning">${w.meaning}</p>
@@ -1279,6 +1305,9 @@ function renderPracticeList(){
             aria-label="Play American pronunciation of ${w.word}"
             title="Play American pronunciation" onclick="speakWord(this.dataset.word)">🔊</button>
         </div>
+        <input class="spelling-input" type="text" autocomplete="off" autocapitalize="off"
+          spellcheck="false" aria-label="Type the English word ${w.word}"
+          placeholder="کلمهٔ انگلیسی را اینجا تایپ کنید">
         <div class="pron">${w.pron}</div>
         <p><span class="label">نقش دستوری:</span> ${w.pos}</p>
         <p class="meaning">${w.meaning}</p>

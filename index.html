@@ -189,6 +189,7 @@ footer{text-align:center;padding:25px;color:#64748b}
     <input id="backupFileInput" type="file" accept="application/json,.json" onchange="importBackup(event)" style="display:none">
   </div>
   <div id="backupStatus" class="small" style="margin-top:6px"></div>
+  <div id="cloudStatus" class="small" role="status" style="margin-top:6px"></div>
 </div>
 
 <div class="panel">
@@ -249,6 +250,7 @@ footer{text-align:center;padding:25px;color:#64748b}
   PTE Vocabulary Learning App
 </footer>
 
+<script src="cloud-config.js"></script>
 <script>
 
 const units = [
@@ -869,8 +871,12 @@ let score = 0;
 let answered = false;
 let mixedQuiz = false;
 
-// وضعیت هر واژه در مرورگر ذخیره می‌شود.
+// وضعیت هر واژه در مرورگر ذخیره می‌شود و در صورت تنظیم، با فضای ابری همگام می‌شود.
 let wordStatus = JSON.parse(localStorage.getItem("ieltsWordStatus") || "{}");
+const cloudConfig = window.PTE_CLOUD_CONFIG || {};
+const cloudUrl = (cloudConfig.url || "").replace(/\/+$/, "");
+const cloudAnonKey = cloudConfig.anonKey || "";
+let cloudSyncReady = false;
 
 // سازگاری با نسخه قبلی که فقط فهرست لغات یادگرفته‌شده را ذخیره می‌کرد.
 try {
@@ -886,8 +892,103 @@ function showBackupMessage(msg){
   if(el) el.textContent = msg;
 }
 
+function showCloudMessage(msg){
+  const el = document.getElementById("cloudStatus");
+  if(el) el.textContent = msg;
+}
+
+function cloudHeaders(extra = {}){
+  return {
+    apikey: cloudAnonKey,
+    Authorization: `Bearer ${cloudAnonKey}`,
+    "Content-Type": "application/json",
+    ...extra
+  };
+}
+
+async function saveAllStatusesToCloud(){
+  const rows = Object.entries(wordStatus)
+    .filter(([, status]) => status === "learned" || status === "practice")
+    .map(([word, status]) => ({word, status}));
+  if(!rows.length) return;
+
+  const response = await fetch(`${cloudUrl}/rest/v1/word_progress?on_conflict=word`, {
+    method: "POST",
+    headers: cloudHeaders({Prefer: "resolution=merge-duplicates,return=minimal"}),
+    body: JSON.stringify(rows)
+  });
+  if(!response.ok) throw new Error(`Cloud save failed (${response.status})`);
+}
+
+async function saveWordStatusToCloud(word, status){
+  if(!cloudSyncReady) return;
+  try {
+    if(status){
+      const response = await fetch(`${cloudUrl}/rest/v1/word_progress?on_conflict=word`, {
+        method: "POST",
+        headers: cloudHeaders({Prefer: "resolution=merge-duplicates,return=minimal"}),
+        body: JSON.stringify([{word, status}])
+      });
+      if(!response.ok) throw new Error(`Cloud save failed (${response.status})`);
+    }else{
+      const response = await fetch(
+        `${cloudUrl}/rest/v1/word_progress?word=eq.${encodeURIComponent(word)}`,
+        {method: "DELETE", headers: cloudHeaders({Prefer: "return=minimal"})}
+      );
+      if(!response.ok) throw new Error(`Cloud delete failed (${response.status})`);
+    }
+    showCloudMessage("تغییر در فضای ابری ذخیره شد و برای همه قابل‌مشاهده است.");
+  } catch(error) {
+    showCloudMessage("ذخیره ابری انجام نشد؛ تغییر فعلاً فقط در این مرورگر ذخیره است. اتصال را بررسی کنید.");
+    console.error(error);
+  }
+}
+
+async function initializeCloudSync(){
+  if(!cloudUrl || !cloudAnonKey){
+    showCloudMessage("همگام‌سازی ابری هنوز راه‌اندازی نشده؛ فعلاً تغییرات فقط در این مرورگر ذخیره می‌شوند.");
+    return;
+  }
+  try {
+    const response = await fetch(`${cloudUrl}/rest/v1/word_progress?select=word,status`, {
+      headers: cloudHeaders()
+    });
+    if(!response.ok) throw new Error(`Cloud load failed (${response.status})`);
+    const rows = await response.json();
+    cloudSyncReady = true;
+
+    if(rows.length){
+      wordStatus = Object.fromEntries(rows
+        .filter(row => row.status === "learned" || row.status === "practice")
+        .map(row => [row.word, row.status]));
+      localStorage.setItem("ieltsWordStatus", JSON.stringify(wordStatus));
+      localStorage.setItem("ieltsLearned", JSON.stringify(
+        Object.keys(wordStatus).filter(word => wordStatus[word] === "learned")
+      ));
+      showCloudMessage("وضعیت مشترک از فضای ابری بارگذاری شد.");
+    }else if(Object.keys(wordStatus).length){
+      await saveAllStatusesToCloud();
+      showCloudMessage("پیشرفت این مرورگر برای اولین بار به فضای ابری منتقل شد.");
+    }else{
+      showCloudMessage("همگام‌سازی ابری فعال است؛ تغییرات برای همه ذخیره می‌شوند.");
+    }
+  } catch(error) {
+    cloudSyncReady = false;
+    showCloudMessage("اتصال به فضای ابری ناموفق بود؛ تغییرات فقط در این مرورگر ذخیره می‌شوند.");
+    console.error(error);
+  }
+}
+
 function saveProgressNow(){
   saveStatuses();
+  if(cloudSyncReady){
+    saveAllStatusesToCloud()
+      .then(() => showCloudMessage("پیشرفت در فضای ابری ذخیره شد و برای همه قابل‌مشاهده است."))
+      .catch(error => {
+        showCloudMessage("ذخیره ابری ناموفق بود؛ تغییرات فعلاً فقط در این مرورگر ذخیره است.");
+        console.error(error);
+      });
+  }
   const learnedCount = Object.values(wordStatus).filter(s => s === "learned").length;
   const practiceCount = Object.values(wordStatus).filter(s => s === "practice").length;
   showBackupMessage(`پیشرفت ذخیره شد (${learnedCount} یادگرفته‌شده، ${practiceCount} نیازمند تمرین).`);
@@ -958,6 +1059,12 @@ function importBackup(event){
       }
 
       saveStatuses();
+      if(cloudSyncReady){
+        saveAllStatusesToCloud().catch(error => {
+          showCloudMessage("ذخیره ابری ناموفق بود؛ تغییرات فعلاً فقط در این مرورگر ذخیره است.");
+          console.error(error);
+        });
+      }
       renderWords();
       showBackupMessage(`حافظه بازیابی و یکپارچه شد (${importedCount} وضعیت اعمال شد).`);
     } catch(err) {
@@ -1111,6 +1218,7 @@ function setWordStatus(word,status){
   if(status) wordStatus[word]=status;
   else delete wordStatus[word];
   saveStatuses();
+  saveWordStatusToCloud(word, status);
   renderWords();
 }
 
@@ -1390,10 +1498,15 @@ function closeQuiz(){
   document.getElementById("quizArea").style.display="none";
 }
 
-renderUnits();
-selectUnit(1);
-updateProgress();
-renderPracticeList();
+async function initializeApp(){
+  await initializeCloudSync();
+  renderUnits();
+  selectUnit(1);
+  updateProgress();
+  renderPracticeList();
+}
+
+initializeApp();
 
 </script>
 

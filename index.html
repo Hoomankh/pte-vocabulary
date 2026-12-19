@@ -1326,8 +1326,7 @@ function renderWords(){
 function setWordStatus(word,status){
   if(status) wordStatus[word]=status;
   else delete wordStatus[word];
-  saveStatuses();
-  saveWordStatusToCloud(word, status);
+  saveProgressNow();
   renderWords();
 }
 

@@ -195,6 +195,7 @@ footer{text-align:center;padding:25px;color:#64748b}
   <div class="progress-bg"><div class="progress-bar" id="progressBar"></div></div>
   <div class="word-status" style="margin-top:12px">
     <button type="button" class="green" onclick="saveProgressNow()">ذخیره پیشرفت</button>
+    <button id="autoSaveButton" type="button" class="secondary" aria-pressed="false" onclick="toggleAutoSave()">ذخیره خودکار: خاموش</button>
     <button type="button" class="secondary" onclick="exportBackup()">دانلود پشتیبان</button>
     <button type="button" onclick="triggerImportBackup()">بازیابی پشتیبان</button>
     <input id="backupFileInput" type="file" accept="application/json,.json" onchange="importBackup(event)" style="display:none">
@@ -912,6 +913,9 @@ const cloudConfig = window.PTE_CLOUD_CONFIG || {};
 const cloudUrl = (cloudConfig.url || "").replace(/\/+$/, "");
 const cloudAnonKey = cloudConfig.anonKey || "";
 let cloudSyncReady = false;
+let autoSaveEnabled = localStorage.getItem("ieltsAutoSaveEnabled") === "true";
+let autoSaveTimer = null;
+let autoSaveInProgress = false;
 
 // سازگاری با نسخه قبلی که فقط فهرست لغات یادگرفته‌شده را ذخیره می‌کرد.
 try {
@@ -930,6 +934,55 @@ function showBackupMessage(msg){
 function showCloudMessage(msg){
   const el = document.getElementById("cloudStatus");
   if(el) el.textContent = msg;
+}
+
+function updateAutoSaveButton(){
+  const button = document.getElementById("autoSaveButton");
+  if(!button) return;
+  button.textContent = `ذخیره خودکار: ${autoSaveEnabled ? "روشن" : "خاموش"}`;
+  button.setAttribute("aria-pressed", String(autoSaveEnabled));
+  button.classList.toggle("green", autoSaveEnabled);
+  button.classList.toggle("secondary", !autoSaveEnabled);
+}
+
+function startAutoSave(){
+  if(autoSaveTimer) clearInterval(autoSaveTimer);
+  autoSaveTimer = null;
+  updateAutoSaveButton();
+  if(autoSaveEnabled) autoSaveTimer = setInterval(saveProgressAutomatically, 60000);
+}
+
+function toggleAutoSave(){
+  autoSaveEnabled = !autoSaveEnabled;
+  localStorage.setItem("ieltsAutoSaveEnabled", String(autoSaveEnabled));
+  startAutoSave();
+  showBackupMessage(autoSaveEnabled
+    ? "ذخیرهٔ خودکار فعال شد؛ پیشرفت هر ۱ دقیقه ذخیره می‌شود."
+    : "ذخیرهٔ خودکار غیرفعال شد.");
+}
+
+async function saveProgressAutomatically(){
+  if(autoSaveInProgress) return;
+  autoSaveInProgress = true;
+  try {
+    localStorage.setItem("ieltsWordStatus", JSON.stringify(wordStatus));
+    localStorage.setItem("ieltsLearned", JSON.stringify(
+      Object.keys(wordStatus).filter(word => wordStatus[word] === "learned")
+    ));
+    if(cloudSyncReady){
+      await saveAllStatusesToCloud();
+      showBackupMessage("ذخیرهٔ خودکار انجام شد.");
+      showCloudMessage("پیشرفت به‌صورت خودکار در فضای ابری ذخیره شد.");
+    }else{
+      showBackupMessage("ذخیرهٔ خودکار در این مرورگر انجام شد؛ فضای ابری در دسترس نیست.");
+    }
+  } catch(error) {
+    showBackupMessage("ذخیرهٔ خودکار ابری ناموفق بود؛ پیشرفت در این مرورگر ذخیره شده است.");
+    showCloudMessage("ذخیرهٔ خودکار در فضای ابری ناموفق بود؛ اتصال را بررسی کنید.");
+    console.error(error);
+  } finally {
+    autoSaveInProgress = false;
+  }
 }
 
 function cloudHeaders(extra = {}){
@@ -1565,6 +1618,7 @@ async function initializeApp(){
   selectUnit(1);
   updateProgress();
   renderPracticeList();
+  startAutoSave();
 }
 
 initializeApp();

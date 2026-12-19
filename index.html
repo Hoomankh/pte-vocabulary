@@ -263,6 +263,7 @@ footer{text-align:center;padding:25px;color:#64748b}
 
 <script src="cloud-config.js"></script>
 <script src="fa-translations.js"></script>
+<script src="imported-vocabulary.js"></script>
 <script>
 
 const units = [
@@ -897,6 +898,15 @@ words:[
 ]
 }
 ];
+
+for(const entry of window.PTE_IMPORTED_VOCABULARY || []){
+  const unit=units.find(item=>item.id===entry.unit);
+  if(!unit) throw new Error(`Unknown vocabulary category for "${entry.word}".`);
+  unit.words.push([
+    entry.word,entry.pos,entry.pron,entry.meaning,entry.collocation,entry.example,
+    entry.collocationMeaning,entry.exampleMeaning
+  ]);
+}
 
 let currentUnit = 1;
 let currentWords = [];

@@ -133,6 +133,10 @@ button.orange{background:#c2410c}
   background:#eff6ff;
   border-color:#93c5fd
 }
+.needs-practice{
+  background:#fff7ed;
+  border-color:#fdba74
+}
 .word-status{display:flex;flex-wrap:wrap;gap:5px;margin-top:12px}
 .word-status button{font-size:13px;padding:8px 10px;margin:0}
 .word-status .active{outline:3px solid #93c5fd;outline-offset:1px}
@@ -1299,7 +1303,7 @@ function renderWords(){
   words.forEach(w=>{
     const status=wordStatus[w.word] || "";
     const card=document.createElement("div");
-    card.className="word-card"+(status==="learned"?" learned":"");
+    card.className="word-card"+(status==="learned"?" learned":status==="practice"?" needs-practice":"");
 
     card.innerHTML=`
       <div class="word-heading">
@@ -1359,7 +1363,7 @@ function renderPracticeList(){
 
   list.innerHTML=Object.entries(grouped).map(([unit,words])=>
     `<h3 class="practice-unit-title">${(units.find(x=>String(x.id)===String(unit))?.title) || ("دسته "+unit)}</h3>` + words.map(w=>`
-      <div class="word-card practice-word-card">
+      <div class="word-card practice-word-card needs-practice">
         <div class="word-heading">
           <div class="word-title">${w.word}</div>
           <button type="button" class="pronunciation-btn" data-word="${w.word}"

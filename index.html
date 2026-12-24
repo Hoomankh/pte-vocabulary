@@ -201,7 +201,7 @@ footer{text-align:center;padding:25px;color:#64748b}
   <div id="dailyProgressText">امروز ۰ از ۲۰ واژه خوانده شده</div>
   <div class="progress-bg"><div class="progress-bar" id="dailyProgressBar"></div></div>
   <div class="word-status" style="margin-top:12px">
-    <button id="autoSaveButton" type="button" class="secondary" aria-pressed="false" onclick="toggleAutoSave()">ذخیره خودکار: خاموش</button>
+    <button id="autoSaveButton" type="button" class="green" aria-pressed="true" onclick="toggleAutoSave()">ذخیره خودکار: روشن</button>
     <button type="button" class="secondary" onclick="exportBackup()">دانلود پشتیبان</button>
     <button type="button" onclick="triggerImportBackup()">بازیابی پشتیبان</button>
     <input id="backupFileInput" type="file" accept="application/json,.json" onchange="importBackup(event)" style="display:none">
@@ -931,7 +931,7 @@ const cloudConfig = window.PTE_CLOUD_CONFIG || {};
 const cloudUrl = (cloudConfig.url || "").replace(/\/+$/, "");
 const cloudAnonKey = cloudConfig.anonKey || "";
 let cloudSyncReady = false;
-let autoSaveEnabled = localStorage.getItem("ieltsAutoSaveEnabled") === "true";
+let autoSaveEnabled = localStorage.getItem("ieltsAutoSaveEnabled") !== "false";
 let autoSaveTimer = null;
 let autoSaveInProgress = false;
 

@@ -197,6 +197,9 @@ footer{text-align:center;padding:25px;color:#64748b}
   <h3>پیشرفت کلی شما</h3>
   <div id="progressText">۰ لغت از کل مجموعه یاد گرفته شده</div>
   <div class="progress-bg"><div class="progress-bar" id="progressBar"></div></div>
+  <h3>هدف روزانه</h3>
+  <div id="dailyProgressText">امروز ۰ از ۲۰ واژه خوانده شده</div>
+  <div class="progress-bg"><div class="progress-bar" id="dailyProgressBar"></div></div>
   <div class="word-status" style="margin-top:12px">
     <button id="autoSaveButton" type="button" class="secondary" aria-pressed="false" onclick="toggleAutoSave()">ذخیره خودکار: خاموش</button>
     <button type="button" class="secondary" onclick="exportBackup()">دانلود پشتیبان</button>
@@ -922,6 +925,8 @@ let mixedQuiz = false;
 
 // وضعیت هر واژه در مرورگر ذخیره می‌شود و در صورت تنظیم، با فضای ابری همگام می‌شود.
 let wordStatus = JSON.parse(localStorage.getItem("ieltsWordStatus") || "{}");
+const DAILY_WORD_GOAL = 20;
+const DAILY_PROGRESS_KEY = "pteDailyReadWords";
 const cloudConfig = window.PTE_CLOUD_CONFIG || {};
 const cloudUrl = (cloudConfig.url || "").replace(/\/+$/, "");
 const cloudAnonKey = cloudConfig.anonKey || "";
@@ -947,6 +952,47 @@ function showBackupMessage(msg){
 function showCloudMessage(msg){
   const el = document.getElementById("cloudStatus");
   if(el) el.textContent = msg;
+}
+
+function getLocalDateKey(){
+  const now=new Date();
+  const year=now.getFullYear();
+  const month=String(now.getMonth()+1).padStart(2,"0");
+  const day=String(now.getDate()).padStart(2,"0");
+  return `${year}-${month}-${day}`;
+}
+
+function getDailyReadWords(){
+  let saved;
+  try {
+    saved=JSON.parse(localStorage.getItem(DAILY_PROGRESS_KEY) || "null");
+  } catch(error) {
+    console.error("Could not read daily vocabulary progress.", error);
+  }
+  if(!saved || saved.date!==getLocalDateKey() || !Array.isArray(saved.words)){
+    saved={date:getLocalDateKey(),words:[]};
+    localStorage.setItem(DAILY_PROGRESS_KEY,JSON.stringify(saved));
+  }
+  saved.words=[...new Set(saved.words.filter(word=>typeof word==="string"))].slice(0,DAILY_WORD_GOAL);
+  return saved;
+}
+
+function updateDailyProgress(){
+  const saved=getDailyReadWords();
+  const count=saved.words.length;
+  document.getElementById("dailyProgressText").textContent=
+    `امروز ${count} از ${DAILY_WORD_GOAL} واژه خوانده شده`;
+  document.getElementById("dailyProgressBar").style.width=
+    `${Math.min(count/DAILY_WORD_GOAL*100,100)}%`;
+}
+
+function recordDailyReadWord(word){
+  const saved=getDailyReadWords();
+  if(!saved.words.includes(word) && saved.words.length<DAILY_WORD_GOAL){
+    saved.words.push(word);
+    localStorage.setItem(DAILY_PROGRESS_KEY,JSON.stringify(saved));
+  }
+  updateDailyProgress();
 }
 
 function updateAutoSaveButton(){
@@ -1339,6 +1385,7 @@ function renderWords(){
 function setWordStatus(word,status){
   if(status) wordStatus[word]=status;
   else delete wordStatus[word];
+  if(status==="learned" || status==="practice") recordDailyReadWord(word);
   saveProgressNow();
   renderWords();
 }
@@ -1631,6 +1678,8 @@ async function initializeApp(){
   updateProgress();
   renderPracticeList();
   startAutoSave();
+  updateDailyProgress();
+  setInterval(updateDailyProgress,60000);
 }
 
 initializeApp();
